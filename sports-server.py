@@ -43,6 +43,11 @@ paused_lock = threading.Lock()
 last_toggle_time = 0.0
 TOGGLE_DEBOUNCE_SECONDS = 0.2
 
+# Data source polling
+SOURCE_POLL_SECONDS = 0.05  # target time between the start of one poll and the next
+SOURCE_TIMEOUT_SECONDS = 1.0  # give up on a stuck request instead of waiting forever
+SLOW_FETCH_SECONDS = 0.1  # print a warning when the source takes longer than this
+
 # Sport-specific configurations
 SPORT_CONFIGS = {
 	"basketball": {
@@ -280,6 +285,7 @@ class SportDataFetcher:
 			)
 
 		self.fields_mapping = SPORT_CONFIGS[self.sport]["fields_mapping"]
+		self.session = requests.Session()  # reuse the connection between polls
 
 	def extract_field_value(self, data, field_name):
 		try:
@@ -300,8 +306,15 @@ class SportDataFetcher:
 
 	def fetch_data(self):
 		global current_game_data
+		# Collect changes here and publish them all at once, so /data never
+		# returns a half-updated result.
+		updates = {}
 		try:
-			response = requests.get(self.url)
+			started = time.monotonic()
+			response = self.session.get(self.url, timeout=SOURCE_TIMEOUT_SECONDS)
+			elapsed = time.monotonic() - started
+			if elapsed > SLOW_FETCH_SECONDS:
+				print(f"Slow data source: {elapsed * 1000:.0f} ms")
 			response.raise_for_status()
 			data = response.json()
 			# data = json.load(open("Football-Example-File.json", "r"))   # DEBUG DATA LINE
@@ -309,14 +322,15 @@ class SportDataFetcher:
 			# Update the current game data
 			for field, mapped_name in self.fields_mapping.items():
 				value = self.extract_field_value(data, field)
-				current_game_data[mapped_name] = value
+				updates[mapped_name] = value
 
 		except requests.RequestException as e:
 			print(f"Error fetching data: {e}")
 
 		# Fallback to statsData if scores are missing
-		home_score = current_game_data.get("home_score", "").strip()
-		guest_score = current_game_data.get("guest_score", "").strip()
+		latest = {**current_game_data, **updates}
+		home_score = latest.get("home_score", "").strip()
+		guest_score = latest.get("guest_score", "").strip()
 
 		if not home_score or not guest_score:
 			try:
@@ -326,16 +340,12 @@ class SportDataFetcher:
 
 						# Try to extract scores from statsData
 						if "Team1Score" in stats_data:
-							current_game_data["home_score"] = str(
-								stats_data["Team1Score"]
-							)
+							updates["home_score"] = str(stats_data["Team1Score"])
 
 						if "Team2Score" in stats_data:
-							current_game_data["guest_score"] = str(
-								stats_data["Team2Score"]
-							)
+							updates["guest_score"] = str(stats_data["Team2Score"])
 
-						current_game_data["period_desc"] = "POSTGAME"
+						updates["period_desc"] = "POSTGAME"
 
 			except (IOError, json.JSONDecodeError) as e:
 				print(f"Error reading statsData fallback: {e}")
@@ -345,11 +355,13 @@ class SportDataFetcher:
 				if os.path.exists(penaltyFile):
 					with open(penaltyFile, "r") as f:
 						for line in f:
-							current_game_data["penalty_data"] = line.strip()
+							updates["penalty_data"] = line.strip()
 							#print(f"Current_Game_PenaltyData {current_game_data["penalty_data"]}")
 
 			except (IOError, json.JSONDecodeError) as e:
 				print(f"Error reading penaltyFile: {e}")
+
+		current_game_data.update(updates)
 
 def update_data_loop(fetcher):
 	while True:
@@ -358,8 +370,10 @@ def update_data_loop(fetcher):
 			time.sleep(0.25)
 			continue
 
+		started = time.monotonic()
 		fetcher.fetch_data()
-		time.sleep(0.250)  # Poll every 250ms
+		elapsed = time.monotonic() - started
+		time.sleep(max(0.01, SOURCE_POLL_SECONDS - elapsed))
 
 def is_paused():
 	with paused_lock:
@@ -472,7 +486,7 @@ def main():
 	SPORT_URLS = {
 		"basketball": "http://192.168.10.166//player/dataset/tables/RTD%2FAS5-Basketball.json",
 		"volleyball": "http://192.168.10.166//player/dataset/tables/RTD%2FAS5-Volleyball.json",
-		"football": "http://192.168.0.2//player/dataset/tables/RTD%2FAS5-Football.json" # This is a DHCP address on 192.168.0.# // There are only single digit IPs on this network.
+		"football": "http://192.168.0.2//player/dataset/tables/RTD%2FAS5-Football.json",  # This is a DHCP address on 192.168.0.# // There are only single digit IPs on this network.
 	}
 
 	url = SPORT_URLS.get(SPORT)

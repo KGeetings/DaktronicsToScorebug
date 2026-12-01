@@ -1084,8 +1084,9 @@
 			if (typeof str !== 'string') return null;
 			const m = str.match(/^(\d+):(\d+)/);
 			if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-			const n = str.match(/^(\d+)(:|\.)(\d+)/);
-			return n ? parseInt(n[1], 10) * 60 + parseInt(n[3], 10) : null;
+			const n = str.match(/^(\d+)(\.)(\d+)/);
+			if (n) return parseInt(n[1], 10) + parseInt(n[3], 10) / 10;
+			return null;
 		}
 
 		/* ------------------------------------------------------------------ */
@@ -1603,7 +1604,8 @@
 				}
 				lastMainClockSec = mainClockSec;
 			}
-			//console.log('Clock Text:', clockText, 'Main clock seconds:', mainClockSec, 'Last main clock seconds:', lastMainClockSec);
+			// TODO: remove this debug log once the clock parsing is stable
+			console.log('Clock Text:', clockText, 'Main clock seconds:', mainClockSec);
 
 			// ---- period + quarter-end banner -----------------------------
 			const periodText = (data.period_desc || '').toUpperCase() || (data.period || '');
@@ -1685,9 +1687,15 @@
 		/* ------------------------------------------------------------------ */
 		/* Polling loop (chained so slow responses never pile up)             */
 		/* ------------------------------------------------------------------ */
+		// Use 127.0.0.1, not "localhost": Flask only listens on IPv4, and on Windows
+		// a browser can waste ~300ms trying IPv6 (::1) first on every new connection.
+		const DATA_URL = 'http://127.0.0.1:5000/data';
+		const POLL_MS = 50;              // pause between one response and the next request
+		const FETCH_TIMEOUT_MS = 1000;   // never let one stuck request freeze the display
+
 		async function fetchData() {
 			try {
-				const response = await fetch('http://localhost:5000/data');
+				const response = await fetch(DATA_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 				const data = await response.json();
 				updateScoreboard(data);
 			} catch (error) {
@@ -1697,7 +1705,7 @@
 
 		async function pollLoop() {
 			await fetchData();
-			setTimeout(pollLoop, 250);
+			setTimeout(pollLoop, POLL_MS);
 		}
 
 		pollLoop();
