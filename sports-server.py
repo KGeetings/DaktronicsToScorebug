@@ -454,11 +454,9 @@ def serve_stats_display_static(filename):
 	return send_from_directory(".", filename)
 
 def run_heatmap_server():
-	print("Heatmap server running on http://localhost:5002")
 	heatmap_app.run(host="0.0.0.0", port=5002)
 
 def run_stats_display_server():
-	print("Stats display server running on http://localhost:5003")
 	stats_display_app.run(host="0.0.0.0", port=5003)
 
 def initialize_sport_data(sport):
@@ -474,55 +472,58 @@ def initialize_sport_data(sport):
 	print(f"Initialized for {current_sport} with data template")
 
 def main():
-	# Sport Options: 'basketball', 'volleyball', 'football'
-	SPORT = 'basketball'
-	# SPORT = 'football'
-	# SPORT = 'volleyball'
+    # Sport Options: 'basketball', 'volleyball', 'football'
+    SPORT = 'basketball'
+    # SPORT = 'football'
+    # SPORT = 'volleyball'
 
-	# Initialize sport-specific data
-	initialize_sport_data(SPORT)
+    # Initialize sport-specific data
+    initialize_sport_data(SPORT)
 
-	# Sport-specific URLs
-	SPORT_URLS = {
+    # Sport-specific URLs
+    SPORT_URLS = {
 		"basketball": "http://192.168.10.166//player/dataset/tables/RTD%2FAS5-Basketball.json",
 		"volleyball": "http://192.168.10.166//player/dataset/tables/RTD%2FAS5-Volleyball.json",
 		"football": "http://192.168.0.2//player/dataset/tables/RTD%2FAS5-Football.json",  # This is a DHCP address on 192.168.0.# // There are only single digit IPs on this network.
 	}
 
-	url = SPORT_URLS.get(SPORT)
-	if not url:
-		raise ValueError(f"No URL configured for sport: {SPORT}")
+    url = SPORT_URLS.get(SPORT)
+    if not url:
+        raise ValueError(f"No URL configured for sport: {SPORT}")
 
-	print(f"Starting {SPORT} data server...")
-	print(f"Data URL: {url}")
-	print(f"Main server will run on http://localhost:5000")
-	print(f"Stats server listening on port 5001")
-	print(f"Heatmap server will run on http://localhost:5002")
-	print(f"Stats display server will run on http://localhost:5003")
+    print(f"Starting {SPORT} server... with data URL: {url}")
+    print(f"Stats server listening on port 5001")
+    print(f"Scorebug: http://127.0.0.1:5000")
+    print(f"Heatmap: http://127.0.0.1:5002")
+    print(f"Stats display: http://127.0.0.1:5003")
 
-	# Create and start the data fetcher thread
-	fetcher = SportDataFetcher(url, SPORT)
-	fetch_thread = threading.Thread(target=update_data_loop, args=(fetcher,), daemon=True)
-	fetch_thread.start()
+    # Create and start the data fetcher thread
+    fetcher = SportDataFetcher(url, SPORT)
+    fetch_thread = threading.Thread(
+        target=update_data_loop, args=(fetcher,), daemon=True
+    )
+    fetch_thread.start()
 
-	# Register hotkeys to pause/resume
-	register_hotkeys()
+    # Register hotkeys to pause/resume
+    register_hotkeys()
 
-	# Create and start the stats server thread
-	stats_server = StatsServer()
-	stats_thread = threading.Thread(target=stats_server.start, daemon=True)
-	stats_thread.start()
+    # Create and start the stats server thread
+    stats_server = StatsServer()
+    stats_thread = threading.Thread(target=stats_server.start, daemon=True)
+    stats_thread.start()
 
-	# Start heatmap server in separate thread
-	heatmap_thread = threading.Thread(target=run_heatmap_server, daemon=True)
-	heatmap_thread.start()
+    # Start heatmap server in separate thread
+    heatmap_thread = threading.Thread(target=run_heatmap_server, daemon=True)
+    heatmap_thread.start()
 
-	# Start stats display server in separate thread
-	stats_display_thread = threading.Thread(target=run_stats_display_server, daemon=True)
-	stats_display_thread.start()
+    # Start stats display server in separate thread
+    stats_display_thread = threading.Thread(
+        target=run_stats_display_server, daemon=True
+    )
+    stats_display_thread.start()
 
-	# Run the Flask app
-	app.run(host="0.0.0.0", port=5000)
+    # Run the Flask app
+    app.run(host="0.0.0.0", port=5000)
 
 
 if __name__ == "__main__":
