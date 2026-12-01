@@ -296,7 +296,7 @@
 		.player-card {
 			background: rgba(255, 255, 255, 0.05);
 			border-radius: 12px;
-			padding: 20px 24px;
+			padding: 16px 24px;
 			display: flex;
 			align-items: center;
 			gap: 20px;
@@ -304,7 +304,7 @@
 			opacity: 0;
 			transform: translateY(20px);
 			transition: opacity 0.4s ease, transform 0.4s ease;
-			margin-bottom: 30px;
+			margin-bottom: 0;
 		}
 
 		.player-card.show {
@@ -342,6 +342,12 @@
 			font-size: 18px;
 			color: rgba(255, 255, 255, 0.7);
 			font-weight: 500;
+			line-height: 1.3;
+		}
+
+		.player-stat-line .pct {
+			color: rgba(255, 255, 255, 0.95);
+			font-weight: 700;
 		}
 
 		.player-points {
@@ -564,50 +570,52 @@
 					</div>
 				</div>
 
-				<div class="stat-row">
-					<div class="no-stats stat-label">Offensive Rebounds</div>
-					<div class="no-stats stat-bars">
-						<div class="no-stats stat-bar">
-							<div class="no-stats no-stats stat-fill home" data-stat="off-reb"></div>
+				<!-- The rows below require basketball_stats.json (score central data).
+				     They are hidden automatically when that file is missing/empty. -->
+				<div class="stat-row no-stats">
+					<div class="stat-label">Offensive Rebounds</div>
+					<div class="stat-bars">
+						<div class="stat-bar">
+							<div class="stat-fill home" data-stat="off-reb"></div>
 							<div class="stat-fill away" data-stat="off-reb"></div>
-							<div class="no-stats stat-value home" data-value="off-reb-home">0</div>
-							<div class="no-stats stat-value away" data-value="off-reb-away">0</div>
+							<div class="stat-value home" data-value="off-reb-home">0</div>
+							<div class="stat-value away" data-value="off-reb-away">0</div>
 						</div>
 					</div>
 				</div>
 
-				<div class="no-stats stat-row">
-					<div class="no-stats stat-label">Defensive Rebounds</div>
-					<div class="no-stats stat-bars">
-						<div class="no-stats stat-bar">
-							<div class="no-stats stat-fill home" data-stat="def-reb"></div>
-							<div class="no-stats stat-fill away" data-stat="def-reb"></div>
-							<div class="no-stats stat-value home" data-value="def-reb-home">0</div>
+				<div class="stat-row no-stats">
+					<div class="stat-label">Defensive Rebounds</div>
+					<div class="stat-bars">
+						<div class="stat-bar">
+							<div class="stat-fill home" data-stat="def-reb"></div>
+							<div class="stat-fill away" data-stat="def-reb"></div>
+							<div class="stat-value home" data-value="def-reb-home">0</div>
 							<div class="stat-value away" data-value="def-reb-away">0</div>
 						</div>
 					</div>
 				</div>
 
-				<div class="no-stats stat-row">
-					<div class="no-stats stat-label">Steals</div>
-					<div class="no-stats stat-bars">
-						<div class="no-stats stat-bar">
-							<div class="no-stats stat-fill home" data-stat="stl"></div>
-							<div class="no-stats stat-fill away" data-stat="stl"></div>
-							<div class="no-stats stat-value home" data-value="stl-home">0</div>
-							<div class="no-stats stat-value away" data-value="stl-away">0</div>
+				<div class="stat-row no-stats">
+					<div class="stat-label">Steals</div>
+					<div class="stat-bars">
+						<div class="stat-bar">
+							<div class="stat-fill home" data-stat="stl"></div>
+							<div class="stat-fill away" data-stat="stl"></div>
+							<div class="stat-value home" data-value="stl-home">0</div>
+							<div class="stat-value away" data-value="stl-away">0</div>
 						</div>
 					</div>
 				</div>
 
-				<div class="no-stats stat-row">
-					<div class="no-stats stat-label">Turnovers</div>
-					<div class="no-stats stat-bars">
-						<div class="no-stats stat-bar">
-							<div class="no-stats stat-fill home" data-stat="to"></div>
-							<div class="no-stats stat-fill away" data-stat="to"></div>
-							<div class="no-stats stat-value home" data-value="to-home">0</div>
-							<div class="no-stats stat-value away" data-value="to-away">0</div>
+				<div class="stat-row no-stats">
+					<div class="stat-label">Turnovers</div>
+					<div class="stat-bars">
+						<div class="stat-bar">
+							<div class="stat-fill home" data-stat="to"></div>
+							<div class="stat-fill away" data-stat="to"></div>
+							<div class="stat-value home" data-value="to-home">0</div>
+							<div class="stat-value away" data-value="to-away">0</div>
 						</div>
 					</div>
 				</div>
@@ -699,6 +707,7 @@
 		const VIEW_DURATION = 10000; // 10 seconds per view
 		const TOP_SCORERS_COUNT = 6;
 		const CLOCK_REFRESH_INTERVAL = 250; // Refresh clock every 250ms
+		const SCORE_CENTRAL_RETRY_INTERVAL = 15000; // Retry for basketball_stats.json if it was empty
 
 		let currentViewIndex = 0;
 		let views = [];
@@ -708,6 +717,35 @@
 		let viewTimer = null;
 		let clockTimer = null;
 		let statsTimer = null;
+		let scoreCentralRetryTimer = null;
+
+		/* ---------- Small helpers ---------- */
+
+		// Safe number conversion
+		function num(value) {
+			const n = Number(value);
+			return isNaN(n) ? 0 : n;
+		}
+
+		// Read a numeric value from a player object, trying multiple key spellings
+		// (the JSON feed has used both PascalCase and camelCase over time)
+		function playerNum(player, keys) {
+			if (!player) return 0;
+			for (const key of keys) {
+				const raw = player[key];
+				if (raw === undefined || raw === null || raw === '') continue;
+				const value = Number(raw);
+				if (!isNaN(value)) return value;
+			}
+			return 0;
+		}
+
+		// "3/5 (60.0%)" — guards against makes > attempts in bad data
+		function formatShooting(made, attempted) {
+			const att = Math.max(attempted, made);
+			const pct = att > 0 ? ((made / att) * 100).toFixed(1) : '0.0';
+			return { text: `${made}/${att}`, pct: `${pct}%` };
+		}
 
 		// Initialize
 		async function init() {
@@ -730,6 +768,7 @@
 			showView(0);
 			startViewCycle();
 			startClockRefresh();
+			startScoreCentralRetry();
 		}
 
 		// Fetch game state (clock, scores, period) from localhost:5000/data
@@ -752,14 +791,50 @@
 			}
 		}
 
-		// Fetch score central data from localhost:5000/basketball_stats.json
+		// Fetch score central data from basketball_stats.json
+		// This file may be missing, empty, or contain invalid JSON — in any of
+		// those cases we set scoreCentralData = null and hide the dependent stats.
 		async function fetchScoreCentralData() {
 			try {
 				const response = await fetch(SCORE_CENTRAL_DATA_SOURCE);
-				scoreCentralData = await response.json();
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+				const text = await response.text();
+				if (!text || !text.trim()) {
+					// Completely empty file
+					scoreCentralData = null;
+					return;
+				}
+
+				const parsed = JSON.parse(text);
+
+				// Validate that there is actually usable data in there
+				if (!parsed || !Array.isArray(parsed.players) || parsed.players.length === 0) {
+					scoreCentralData = null;
+					return;
+				}
+
+				scoreCentralData = parsed;
 			} catch (error) {
-				console.error('Error loading score central data:', error);
+				// Missing file / empty file / bad JSON — all fine, just no bonus stats
+				console.warn('Score central data unavailable (rebounds/steals/turnovers hidden):', error.message);
+				scoreCentralData = null;
 			}
+		}
+
+		// If basketball_stats.json was empty at load, keep checking for it
+		function startScoreCentralRetry() {
+			if (scoreCentralData) return;
+
+			scoreCentralRetryTimer = setInterval(async () => {
+				await fetchScoreCentralData();
+				if (scoreCentralData) {
+					clearInterval(scoreCentralRetryTimer);
+					scoreCentralRetryTimer = null;
+					// Re-render now that we have the extra data
+					processStatsData();
+				}
+			}, SCORE_CENTRAL_RETRY_INTERVAL);
 		}
 
 		// Update game state (clock, scores, period)
@@ -779,15 +854,15 @@
 		function processStatsData() {
 			if (!statsData) return;
 
-			if (!scoreCentralData) {
-				console.warn('Score central data not available, some stats may be missing');
-				// Hide stats that rely on score central data
-				document.querySelectorAll('.no-stats').forEach(el => {
-					el.style.display = 'none';
-				});
-				// Set #view-shooting top;
-				document.getElementById('view-shooting').style.top = '170px';
-			}
+			// Score central data is optional — only some stats depend on it
+			const hasScoreCentralData = !!scoreCentralData;
+
+			document.querySelectorAll('#view-shooting .no-stats').forEach(el => {
+				el.style.display = hasScoreCentralData ? '' : 'none';
+			});
+
+			// Center the shorter list of rows when the extra stats are hidden
+			document.getElementById('view-shooting').style.top = hasScoreCentralData ? '' : '170px';
 
 			// Set team names
 			const homeTeam = statsData.Team1Name || 'PC';
@@ -820,7 +895,7 @@
 			updateStatBar('ft', homeStats.freeThrowMakes, homeStats.freeThrowAttempts,
 				awayStats.freeThrowMakes, awayStats.freeThrowAttempts);
 			updateStatBar('fouls', homeStats.fouls, 0, awayStats.fouls, 0);
-			if (scoreCentralData) {
+			if (hasScoreCentralData) {
 				updateStatBar('off-reb', homeStats.offensiveRebounds, 0, awayStats.offensiveRebounds, 0);
 				updateStatBar('def-reb', homeStats.defensiveRebounds, 0, awayStats.defensiveRebounds, 0);
 				updateStatBar('stl', homeStats.steals, 0, awayStats.steals, 0);
@@ -856,18 +931,17 @@
 			};
 
 			players.forEach(player => {
-				// Count points
-				stats.points += player.PlayerPoints || 0;
-				stats.fouls += player.PlayerFouls || 0;
-				stats.threePointMakes += player.PlayerThrees || 0;
-				stats.freeThrowMakes += player.PlayerFrees || 0;
-				stats.freeThrowAttempts += player.AttemptedFrees || 0;
-				stats.threePointAttempts += player.AttemptedThrees || 0;
+				stats.points += playerNum(player, ['PlayerPoints', 'playerPoints']);
+				stats.fouls += playerNum(player, ['PlayerFouls', 'playerFouls']);
+				stats.threePointMakes += playerNum(player, ['PlayerThrees', 'playerThrees']);
+				stats.threePointAttempts += playerNum(player, ['AttemptedThrees', 'attemptedThrees']);
+				stats.freeThrowMakes += playerNum(player, ['PlayerFrees', 'playerFrees']);
+				stats.freeThrowAttempts += playerNum(player, ['AttemptedFrees', 'attemptedFrees']);
 
 				// Count 2-pointers from shots array
-				if (player.Shots && Array.isArray(player.Shots)) {
+				if (player && Array.isArray(player.Shots)) {
 					player.Shots.forEach(shot => {
-						if (shot.PointValue === 2) {
+						if (shot && num(shot.PointValue) === 2) {
 							stats.twoPointAttempts++;
 							if (shot.Made) {
 								stats.twoPointMakes++;
@@ -880,75 +954,46 @@
 			// Get scoreCentralStats for rebounds, steals, turnovers
 			if (scoreCentralData) {
 				const teamStats = processScoreCentralData(scoreCentralData, teamName);
-				stats.offensiveRebounds = teamStats.offensive_rebounds || 0;
-				stats.defensiveRebounds = teamStats.defensive_rebounds || 0;
-				stats.steals = teamStats.steals || 0;
-				stats.turnovers = teamStats.turnovers || 0;
+				stats.offensiveRebounds = teamStats.offensive_rebounds;
+				stats.defensiveRebounds = teamStats.defensive_rebounds;
+				stats.steals = teamStats.steals;
+				stats.turnovers = teamStats.turnovers;
 			}
 			return stats;
 		}
 
 		function processScoreCentralData(data, teamName) {
-			// Extract team stats
-			const homeStats = scoreCentralData.players.find(p => p.name === "Home Team Stats")?.stats_today || {};
-			const awayStats = scoreCentralData.players.find(p => p.name === "Visitor Team Stats")?.stats_today || {};
+			const empty = { offensive_rebounds: 0, defensive_rebounds: 0, steals: 0, turnovers: 0 };
+			if (!data || !Array.isArray(data.players)) return empty;
 
-			// Calculate individual player totals for home team
-			const homePlayers = scoreCentralData.players.filter(p =>
-				p.name !== "Home Team Stats" &&
-				p.name !== "Visitor Team Stats" &&
-				p.game_guid.includes("TEAM") === false
-			);
+			const isTeamAggregate = (p) =>
+				p && (p.name === "Home Team Stats" || p.name === "Visitor Team Stats");
+			const statsOf = (p) => (p && p.stats_today) || {};
 
-			const homePlayerStats = {
-				points: 0,
-				three_point_makes: 0,
-				three_point_attempts: 0,
-				two_point_makes: 0,
-				two_point_attempts: 0,
-				free_throw_makes: 0,
-				free_throw_attempts: 0,
-				rebounds: 0,
-				assists: 0,
-				steals: 0,
-				blocks: 0,
-				turnovers: 0,
-				offensive_rebounds: 0,
-				defensive_rebounds: 0,
-				deflections: 0,
-				fouls: 0
+			// Aggregate individual home players (everything that isn't a team
+			// aggregate row or a "TEAM" pseudo-player)
+			const homeTotals = { offensive_rebounds: 0, defensive_rebounds: 0, steals: 0, turnovers: 0 };
+
+			data.players
+				.filter(p => p && !isTeamAggregate(p) && !String(p.game_guid || '').includes('TEAM'))
+				.forEach(player => {
+					const s = statsOf(player);
+					homeTotals.offensive_rebounds += num(s.offensive_rebounds);
+					homeTotals.defensive_rebounds += num(s.defensive_rebounds);
+					homeTotals.steals += num(s.steals);
+					homeTotals.turnovers += num(s.turnovers);
+				});
+
+			// Away team comes from the visitor aggregate row
+			const visitorStats = statsOf(data.players.find(p => p && p.name === "Visitor Team Stats"));
+			const awayTotals = {
+				offensive_rebounds: num(visitorStats.offensive_rebounds),
+				defensive_rebounds: num(visitorStats.defensive_rebounds),
+				steals: num(visitorStats.steals),
+				turnovers: num(visitorStats.turnovers)
 			};
 
-			homePlayers.forEach(player => {
-				const stats = player.stats_today;
-				homePlayerStats.points += stats.points;
-				homePlayerStats.three_point_makes += stats.three_point_makes;
-				homePlayerStats.three_point_attempts += stats.three_point_attempts;
-				homePlayerStats.two_point_makes += stats.two_point_makes;
-				homePlayerStats.two_point_attempts += stats.two_point_attempts;
-				homePlayerStats.free_throw_makes += stats.free_throw_makes;
-				homePlayerStats.free_throw_attempts += stats.free_throw_attempts;
-				homePlayerStats.rebounds += stats.rebounds;
-				homePlayerStats.assists += stats.assists;
-				homePlayerStats.steals += stats.steals;
-				homePlayerStats.blocks += stats.blocks;
-				homePlayerStats.turnovers += stats.turnovers;
-				homePlayerStats.offensive_rebounds += stats.offensive_rebounds;
-				homePlayerStats.defensive_rebounds += stats.defensive_rebounds;
-				homePlayerStats.deflections += stats.deflections;
-				homePlayerStats.fouls += stats.fouls;
-			});
-
-			// Use aggregated home stats
-			const finalHomeStats = homePlayerStats;
-			const finalAwayStats = awayStats;
-
-			return {
-				offensive_rebounds: teamName === "home" ? finalHomeStats.offensive_rebounds : finalAwayStats.offensive_rebounds,
-				defensive_rebounds: teamName === "home" ? finalHomeStats.defensive_rebounds : finalAwayStats.defensive_rebounds,
-				steals: teamName === "home" ? finalHomeStats.steals : finalAwayStats.steals,
-				turnovers: teamName === "home" ? finalHomeStats.turnovers : finalAwayStats.turnovers
-			};
+			return teamName === "home" ? homeTotals : awayTotals;
 		}
 
 		function updateStatBar(stat, homeMakes, homeAttempts, awayMakes, awayAttempts) {
@@ -956,6 +1001,8 @@
 			const awayBar = document.querySelector(`.stat-fill.away[data-stat="${stat}"]`);
 			const homeValue = document.querySelector(`[data-value="${stat}-home"]`);
 			const awayValue = document.querySelector(`[data-value="${stat}-away"]`);
+
+			if (!homeBar || !awayBar || !homeValue || !awayValue) return;
 
 			// For shooting stats, show makes/attempts but calculate proportion based on makes only
 			if (homeAttempts > 0 || awayAttempts > 0) {
@@ -1007,68 +1054,59 @@
 			document.getElementById(`${stat}-frac-away`).textContent = `${awayMakes}/${awayAttempts}`;
 		}
 
+		// Build one player card (shared by both teams)
+		function buildPlayerCard(player) {
+			const points = playerNum(player, ['PlayerPoints', 'playerPoints']);
+			const threesMade = playerNum(player, ['PlayerThrees', 'playerThrees']);
+			const threesAtt = playerNum(player, ['AttemptedThrees', 'attemptedThrees']);
+			const freesMade = playerNum(player, ['PlayerFrees', 'playerFrees']);
+			const freesAtt = playerNum(player, ['AttemptedFrees', 'attemptedFrees']);
+			const fouls = playerNum(player, ['PlayerFouls', 'playerFouls']);
+
+			const threePt = formatShooting(threesMade, threesAtt);
+			const ft = formatShooting(freesMade, freesAtt);
+
+			const card = document.createElement('div');
+			card.className = 'player-card';
+			card.innerHTML = `
+				<div class="player-number">#${player.PlayerNumber ?? ''}</div>
+				<div class="player-info">
+					<div class="player-name">${player.PlayerName ?? ''}</div>
+					<div class="player-stat-line">
+						3PT: ${threePt.text} <span class="pct">(${threePt.pct})</span>
+					</div>
+					<div class="player-stat-line">
+						FT: ${ft.text} <span class="pct">(${ft.pct})</span> &nbsp;•&nbsp; ${fouls} FOULS
+					</div>
+				</div>
+				<div class="player-points">${points}</div>
+			`;
+			return card;
+		}
+
+		function renderTopScorers(players, containerId) {
+			const sorted = players
+				.filter(p => playerNum(p, ['PlayerPoints', 'playerPoints']) > 0)
+				.sort((a, b) =>
+					playerNum(b, ['PlayerPoints', 'playerPoints']) - playerNum(a, ['PlayerPoints', 'playerPoints'])
+				)
+				.slice(0, TOP_SCORERS_COUNT);
+
+			const list = document.getElementById(containerId);
+			list.innerHTML = '';
+
+			sorted.forEach((player, index) => {
+				const card = buildPlayerCard(player);
+				list.appendChild(card);
+
+				// Animate in with delay
+				setTimeout(() => card.classList.add('show'), index * 100);
+			});
+		}
+
 		function populateTopScorers(homePlayers, awayPlayers) {
-			// Sort home players by points
-			const sortedHome = homePlayers
-				.filter(p => (p.PlayerPoints || 0) > 0)
-				.sort((a, b) => (b.PlayerPoints || 0) - (a.PlayerPoints || 0))
-				.slice(0, TOP_SCORERS_COUNT);
-
-			const homeList = document.getElementById('home-players-list');
-			homeList.innerHTML = '';
-
-			sortedHome.forEach((player, index) => {
-				const points = player.PlayerPoints || 0;
-				const threes = player.PlayerThrees || 0;
-				const frees = player.PlayerFrees || 0;
-				const fouls = player.PlayerFouls || 0;
-
-				const card = document.createElement('div');
-				card.className = 'player-card';
-				card.innerHTML = `
-					<div class="player-number">#${player.PlayerNumber}</div>
-					<div class="player-info">
-						<div class="player-name">${player.PlayerName}</div>
-						<div class="player-stat-line">${threes} 3PT • ${frees} FT • ${fouls} FOULS</div>
-					</div>
-					<div class="player-points">${points}</div>
-				`;
-				homeList.appendChild(card);
-
-				// Animate in with delay
-				setTimeout(() => card.classList.add('show'), index * 100);
-			});
-
-			// Sort away players by points
-			const sortedAway = awayPlayers
-				.filter(p => (p.PlayerPoints || 0) > 0)
-				.sort((a, b) => (b.PlayerPoints || 0) - (a.PlayerPoints || 0))
-				.slice(0, TOP_SCORERS_COUNT);
-
-			const awayList = document.getElementById('away-players-list');
-			awayList.innerHTML = '';
-
-			sortedAway.forEach((player, index) => {
-				const points = player.PlayerPoints || 0;
-				const threes = player.PlayerThrees || 0;
-				const frees = player.PlayerFrees || 0;
-				const fouls = player.PlayerFouls || 0;
-
-				const card = document.createElement('div');
-				card.className = 'player-card';
-				card.innerHTML = `
-					<div class="player-number">#${player.PlayerNumber}</div>
-					<div class="player-info">
-						<div class="player-name">${player.PlayerName}</div>
-						<div class="player-stat-line">${threes} 3PT • ${frees} FT • ${fouls} FOULS</div>
-					</div>
-					<div class="player-points">${points}</div>
-				`;
-				awayList.appendChild(card);
-
-				// Animate in with delay
-				setTimeout(() => card.classList.add('show'), index * 100);
-			});
+			renderTopScorers(homePlayers, 'home-players-list');
+			renderTopScorers(awayPlayers, 'away-players-list');
 		}
 
 		function showView(index) {
