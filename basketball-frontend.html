@@ -1080,9 +1080,12 @@
 		}
 
 		function parseClockSeconds(str) {
+			// TODO: fix this to handle '10:00' and '1.1'
 			if (typeof str !== 'string') return null;
 			const m = str.match(/^(\d+):(\d+)/);
-			return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+			if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+			const n = str.match(/^(\d+)(:|\.)(\d+)/);
+			return n ? parseInt(n[1], 10) * 60 + parseInt(n[3], 10) : null;
 		}
 
 		/* ------------------------------------------------------------------ */
@@ -1600,6 +1603,7 @@
 				}
 				lastMainClockSec = mainClockSec;
 			}
+			console.log('Clock Text:', clockText, 'Main clock seconds:', mainClockSec, 'Last main clock seconds:', lastMainClockSec);
 
 			// ---- period + quarter-end banner -----------------------------
 			const periodText = (data.period_desc || '').toUpperCase() || (data.period || '');
