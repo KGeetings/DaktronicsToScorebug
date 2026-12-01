@@ -557,6 +557,7 @@ if __name__ == "__main__":
     # game_url = "http://data.iscorecentral.com/iscorecast/basketball/scorecast.html?g=49a6f885-7797-420f-a8f2-999e4d4a2eb5&dg=1105445c-b6fd-4f07-a5e4-2725f9b124ce"
     # game_guid, device_guid, customer_guid = scraper.break_out_url(game_url)
     # print(f"Using game_guid: {game_guid}, device_guid: {device_guid}, and customer_guid: {customer_guid}")
+    # http://data.iscorecentral.com/iscorecast/basketball/scorecast.html?c=11054454CE
 
     print("iScoreCentral Stats Scraper\n")
     home_url = "http://data.iscorecentral.com/iscorecast/basketball/scorecast.html?c="
