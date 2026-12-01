@@ -8,12 +8,25 @@
 	<link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
 
 	<style>
-		/* ----- Main ----- */
+		@font-face {
+			font-family: 'Rubik';
+			font-style: italic;
+			font-weight: 300 900;
+			font-display: swap;
+			src: url('fonts/Rubik-Italic-VariableFont_wght.ttf') format('truetype');
+		}
+
+		:root {
+			--home-color: #8A1538;
+			--guest-color: #999;
+		}
+
+		/* Main */
 		body {
 			margin: 0;
 			padding: 0;
 			background: transparent;
-			font-family: "Rubik", sans-serif;
+			font-family: "Rubik", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 			font-style: italic;
 			font-weight: 600;
 			color: white;
@@ -39,7 +52,7 @@
 			transform: translate(14px, -91px);
 		}
 
-		/* ----- Shapes ----- */
+		/* Shapes */
 		.slab {
 			position: absolute;
 			box-sizing: border-box;
@@ -58,19 +71,15 @@
 			top: 216.9px;
 			width: 793.3px;
 			height: 233px;
-			background: #999;
+			background: var(--guest-color);
 			box-shadow: 0 0 0 25px #000;
 		}
 
-		/* Fill + gradient ring.
-			The ring is a transparent border painted with its own gradient
-			(because somewhat annoyingly, box-shadow can't do gradients). */
+		/* Fill + gradient ring. The ring is a transparent border painted with its own gradient. */
 		#home-plate {
 			--t: 0.2143;
-			/* --home-ring: linear-gradient(60deg, rgba(215, 213, 210, .25) 0%, rgba(138, 21, 56, 0.89) 25%,
-					rgba(112, 121, 128, .48) 50%, rgba(138, 21, 56, 0.45) 75%, rgba(138, 21, 56, 1.00) 100%); */
 			--home-ring: linear-gradient(60deg, rgba(252, 252, 252, 0.692) 0%, rgba(138, 21, 56, 0.95) 25%,
-					rgba(245, 245, 245, 0.75) 50%, rgba(138, 21, 56,0.9) 75%, rgba(138, 21, 56, 1.00) 100%);
+					rgba(245, 245, 245, 0.75) 50%, rgba(138, 21, 56, 0.9) 75%, rgba(138, 21, 56, 1.00) 100%);
 			left: 996px;
 			top: 191.9px;
 			width: 843.3px;
@@ -84,15 +93,15 @@
 				var(--home-ring) border-box;
 		}
 
-		/* Score sheen sweep effect. */
+		/* Score sheen sweep effect - compositor-only translateX instead of background-position. */
 		.plate::after {
 			content: "";
 			position: absolute;
 			inset: 0;
 			background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, 0.6) 50%, transparent 62%);
-			background-size: 250% 100%;
-			background-position: 0% 0;
 			pointer-events: none;
+			transform: translateX(-100%);
+			will-change: transform;
 		}
 
 		.plate.scored::after {
@@ -101,11 +110,11 @@
 
 		@keyframes sheen {
 			from {
-				background-position: 100% 0;
+				transform: translateX(-100%);
 			}
 
 			to {
-				background-position: 0% 0;
+				transform: translateX(100%);
 			}
 		}
 
@@ -137,6 +146,24 @@
 					rgba(93, 105, 114, .69) 58%, #5B6770) border-box;
 		}
 
+		/* Buzzer beater flash on the clock/shot clock plates */
+		#clock-plate.buzzer,
+		#shot-plate.buzzer {
+			animation: buzzerPlate 0.35s ease-in-out 4;
+		}
+
+		@keyframes buzzerPlate {
+
+			0%,
+			100% {
+				filter: brightness(1);
+			}
+
+			50% {
+				filter: brightness(1.8) saturate(1.5);
+			}
+		}
+
 		/* timeouts / fouls */
 		.strip {
 			--t: 0.21;
@@ -148,23 +175,181 @@
 		#guest-strip {
 			left: 94.4px;
 			width: 842.2px;
-			background: #999;
+			background: var(--guest-color);
 			box-shadow: 0 0 0 0.5px #000;
 		}
 
 		#home-strip {
 			left: 968px;
 			width: 840.3px;
-			background: #8A1538;
+			background: var(--home-color);
 		}
 
+		/* Strip call-out (foul / timeout)
+		/* Dim the strip contents while a call-out is swiping across.
+		visibility (with a delayed transition) is used so the blink animation
+		on the foul numbers can't keep them visible during the fade-out. */
+		.t.label,
+		.t.timeouts,
+		.t.fouls {
+			transition: opacity 0.3s ease, visibility 0s linear 0s;
+		}
+
+		.t.label.dimmed,
+		.t.timeouts.dimmed,
+		.t.fouls.dimmed {
+			opacity: 0;
+			visibility: hidden;
+			transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+		}
+
+		/* Overlay that sits exactly on top of the strip. Same --t / left / top /
+		width / height as the strip so it clips to the same parallelogram. */
+		.strip-fx {
+			--t: 0.21;
+			top: 488.2px;
+			height: 118px;
+			overflow: hidden;
+			pointer-events: none;
+			z-index: 5;
+			opacity: 0;
+			transition: opacity 0.25s ease;
+		}
+
+		#guest-strip-fx {
+			left: 94.4px;
+			width: 842.2px;
+		}
+
+		#home-strip-fx {
+			left: 968px;
+			width: 840.3px;
+		}
+
+		.strip-fx.active {
+			opacity: 1;
+		}
+
+		/* The text is counter-skewed so it reads upright, and slides the full
+		width of the strip (translate % is relative to the text box = strip width). */
+		.strip-fx .fx-text {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 100%;
+			height: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 96px;
+			font-weight: 800;
+			letter-spacing: 6px;
+			color: #fff;
+			text-shadow: 0 0 24px rgba(0, 0, 0, 0.45);
+			transform: translateX(-115%) skewX(11.86deg);
+		}
+
+		.strip-fx.active .fx-text {
+			animation: stripSwipe 1.6s cubic-bezier(0.22, 0.7, 0.3, 1) forwards;
+		}
+
+		@keyframes stripSwipe {
+			0% {
+				transform: translateX(-115%) skewX(11.86deg);
+				opacity: 0;
+			}
+
+			10% {
+				opacity: 1;
+			}
+
+			30% {
+				transform: translateX(0%) skewX(11.86deg);
+				opacity: 1;
+			}
+
+			70% {
+				transform: translateX(0%) skewX(11.86deg);
+				opacity: 1;
+			}
+
+			90% {
+				opacity: 1;
+			}
+
+			100% {
+				transform: translateX(115%) skewX(11.86deg);
+				opacity: 0;
+			}
+		}
+
+		/* Light sheen that sweeps the strip at the same time - compositor-only. */
+		.strip-fx::before {
+			content: "";
+			position: absolute;
+			inset: 0;
+			background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
+			transform: translateX(100%);
+			opacity: 0;
+			pointer-events: none;
+			will-change: transform;
+		}
+
+		.strip-fx.active::before {
+			opacity: 1;
+			animation: stripSheen 1.6s ease-out forwards;
+		}
+
+		@keyframes stripSheen {
+			from {
+				transform: translateX(100%);
+			}
+
+			to {
+				transform: translateX(-100%);
+			}
+		}
+
+		/* Red glow that pulses on the shot-clock border during the 10s countdown.
+		   Sits exactly on top of #shot-plate's ring so the glow hugs the frame. */
+		#shot-clock-glow {
+			--t: 0.2226;
+			left: 1454.1px;
+			top: 620.5px;
+			width: 307.7px;
+			height: 211px;
+			border: 12px solid transparent;
+			pointer-events: none;
+			z-index: 4;
+		}
+
+		#shot-clock-glow.active {
+			animation: shotClockGlow 1s ease-in-out infinite;
+		}
+
+		@keyframes shotClockGlow {
+
+			0%,
+			100% {
+				border-color: rgba(255, 46, 34, 0.10);
+				box-shadow: 0 0 10px 0 rgba(255, 20, 10, 0.25);
+			}
+
+			50% {
+				border-color: rgba(255, 46, 34, 0.90);
+				box-shadow: 0 0 38px 8px rgba(255, 30, 10, 0.75);
+			}
+		}
+
+		/* Countdown fill: inset by the full 12px border so it lives INSIDE the ring */
 		#shot-clock-countdown {
 			--t: 0.2226;
-			left: 1460.1px;
-			top: 626.5px;
-			width: 295.7px;
-			height: 199px;
+			left: 1468.8px;
+			top: 632.5px;
+			width: 283.7px;
+			height: 187px;
 			display: none;
+			overflow: hidden;
 			z-index: 3;
 		}
 
@@ -184,7 +369,284 @@
 			z-index: 2;
 		}
 
-		/* ----- Text ----- */
+		/* On-fire effect */
+		.fire {
+			--t: 0.2143;
+			z-index: 0;
+			pointer-events: none;
+			opacity: 0;
+			transition: opacity 0.7s ease;
+		}
+
+		.fire.active {
+			opacity: 1;
+		}
+
+		#guest-fire {
+			left: 149.3px;
+			top: 216.9px;
+			width: 793.3px;
+			height: 233px;
+		}
+
+		#home-fire {
+			left: 996px;
+			top: 191.9px;
+			width: 843.3px;
+			height: 283px;
+		}
+
+		/* Rim glow while a plate is on fire */
+		#home-plate.on-fire {
+			animation: rimGlowHome 0.9s ease-in-out infinite alternate;
+		}
+
+		@keyframes rimGlowHome {
+			from {
+				box-shadow: 0 0 25px 5px rgba(255, 80, 0, 0.40);
+			}
+
+			to {
+				box-shadow: 0 0 55px 15px rgba(255, 60, 0, 0.70);
+			}
+		}
+
+		#guest-plate.on-fire {
+			animation: rimGlowGuest 0.9s ease-in-out infinite alternate;
+		}
+
+		@keyframes rimGlowGuest {
+			from {
+				box-shadow: 0 0 0 25px #000, 0 0 25px 5px rgba(255, 80, 0, 0.40);
+			}
+
+			to {
+				box-shadow: 0 0 0 25px #000, 0 0 55px 15px rgba(255, 60, 0, 0.70);
+			}
+		}
+
+		/* Soft heat haze halo behind the whole plate */
+		.fire-glow {
+			position: absolute;
+			left: -12%;
+			top: -65%;
+			width: 124%;
+			height: 180%;
+			background: radial-gradient(ellipse at 50% 72%,
+					rgba(255, 140, 20, 0.55) 0%,
+					rgba(255, 70, 0, 0.34) 34%,
+					rgba(210, 25, 0, 0.14) 58%,
+					rgba(255, 0, 0, 0) 78%);
+			filter: blur(16px);
+			animation: fireGlowPulse 1.8s ease-in-out infinite alternate;
+		}
+
+		@keyframes fireGlowPulse {
+			from {
+				opacity: 0.55;
+				transform: scale(0.97);
+			}
+
+			to {
+				opacity: 1;
+				transform: scale(1.03);
+			}
+		}
+
+		.flame {
+			position: absolute;
+			bottom: 88%;
+			left: var(--x, 8%);
+			width: var(--w, 80px);
+			height: var(--h, 160px);
+			margin-left: calc(-0.5 * var(--w, 80px));
+			border-radius: 50% 50% 42% 42% / 62% 62% 38% 38%;
+			background: radial-gradient(ellipse 60% 45% at 50% 82%,
+					rgba(255, 255, 232, 0.95) 0%,
+					rgba(255, 232, 132, 0.92) 20%,
+					rgba(255, 172, 42, 0.80) 42%,
+					rgba(255, 92, 10, 0.50) 65%,
+					rgba(255, 40, 0, 0) 85%);
+			filter: blur(5px);
+			transform-origin: 50% 100%;
+			animation: flameDance var(--dur, 1.1s) ease-in-out infinite alternate;
+			animation-delay: var(--delay, 0s);
+		}
+
+		@keyframes flameDance {
+			0% {
+				transform: translateY(8%) scale(0.85, 0.90) rotate(-5deg);
+				opacity: 0.55;
+			}
+
+			50% {
+				transform: translateY(-2%) scale(1.05, 1.06) rotate(2deg);
+				opacity: 0.95;
+			}
+
+			100% {
+				transform: translateY(-16%) scale(0.90, 1.20) rotate(6deg);
+				opacity: 0.45;
+			}
+		}
+
+		/* Per-flame variation (nth-child(1) is .fire-glow) */
+		.fire .flame:nth-child(2) {
+			--x: 7%;
+			--w: 90px;
+			--h: 170px;
+			--dur: 1.05s;
+			--delay: -0.10s;
+		}
+
+		.fire .flame:nth-child(3) {
+			--x: 21%;
+			--w: 70px;
+			--h: 140px;
+			--dur: 1.35s;
+			--delay: -0.45s;
+		}
+
+		.fire .flame:nth-child(4) {
+			--x: 35%;
+			--w: 105px;
+			--h: 200px;
+			--dur: 0.95s;
+			--delay: -0.25s;
+		}
+
+		.fire .flame:nth-child(5) {
+			--x: 50%;
+			--w: 80px;
+			--h: 160px;
+			--dur: 1.20s;
+			--delay: -0.60s;
+		}
+
+		.fire .flame:nth-child(6) {
+			--x: 65%;
+			--w: 95px;
+			--h: 185px;
+			--dur: 1.10s;
+			--delay: -0.35s;
+		}
+
+		.fire .flame:nth-child(7) {
+			--x: 79%;
+			--w: 75px;
+			--h: 145px;
+			--dur: 1.30s;
+			--delay: -0.05s;
+		}
+
+		.fire .flame:nth-child(8) {
+			--x: 93%;
+			--w: 85px;
+			--h: 165px;
+			--dur: 1.00s;
+			--delay: -0.50s;
+		}
+
+		.ember {
+			position: absolute;
+			left: var(--x, 50%);
+			bottom: 90%;
+			width: 10px;
+			height: 10px;
+			border-radius: 50%;
+			background: radial-gradient(circle,
+					rgba(255, 236, 170, 1) 0%,
+					rgba(255, 150, 25, 0.9) 45%,
+					rgba(255, 60, 0, 0) 72%);
+			filter: blur(1px);
+			opacity: 0;
+			animation: emberRise var(--edur, 2.6s) linear infinite;
+			animation-delay: var(--edelay, 0s);
+		}
+
+		.fire .ember:nth-child(9) {
+			--x: 15%;
+			--edur: 2.6s;
+			--edelay: -0.4s;
+			--drift: -18px;
+		}
+
+		.fire .ember:nth-child(10) {
+			--x: 38%;
+			--edur: 3.1s;
+			--edelay: -1.6s;
+			--drift: 24px;
+		}
+
+		.fire .ember:nth-child(11) {
+			--x: 62%;
+			--edur: 2.3s;
+			--edelay: -0.9s;
+			--drift: -12px;
+		}
+
+		.fire .ember:nth-child(12) {
+			--x: 85%;
+			--edur: 2.9s;
+			--edelay: -2.2s;
+			--drift: 16px;
+		}
+
+		.fire-bed {
+			position: absolute;
+			left: 4%;
+			right: 4%;
+			bottom: 97%;
+			height: 135px;
+			background: radial-gradient(ellipse 50% 100% at 50% 100%,
+					rgba(255, 232, 160, .85) 0%,
+					rgba(255, 140, 20, .55) 38%,
+					rgba(255, 50, 0, .22) 68%,
+					rgba(255, 0, 0, 0) 100%);
+			filter: blur(12px);
+			animation: bedPulse 1.5s ease-in-out infinite alternate;
+		}
+
+		@keyframes bedPulse {
+			from {
+				opacity: .6;
+				transform: scaleX(.97);
+			}
+
+			to {
+				opacity: 1;
+				transform: scaleX(1.03);
+			}
+		}
+
+		@keyframes emberRise {
+			0% {
+				transform: translate(0, 0) scale(1);
+				opacity: 0;
+			}
+
+			10% {
+				opacity: 1;
+			}
+
+			70% {
+				opacity: 0.85;
+			}
+
+			100% {
+				transform: translate(var(--drift, 20px), -280px) scale(0.3);
+				opacity: 0;
+			}
+		}
+
+		/* Don't *burn* the CPU when nobody is on fire */
+		.fire:not(.active) .flame,
+		.fire:not(.active) .ember,
+		.fire:not(.active) .fire-glow {
+			animation-play-state: paused;
+		}
+
+		/* Text */
 		.t {
 			position: absolute;
 			line-height: 1;
@@ -215,14 +677,13 @@
 			left: 1543px;
 		}
 
-		/* ----- Stats ----- */
+		/* Stats */
 		.stats-animation {
 			position: absolute;
 			top: 380px;
 			width: 1000px;
 			height: 661px;
 			background: rgb(150, 17, 54, 0.8);
-			/* background: rgba(179, 85, 85, 1); */
 			transform-origin: bottom;
 			transform: skew(-12.5deg) translateX(100%);
 			display: none;
@@ -247,7 +708,7 @@
 			color: white;
 		}
 
-		/* ----- Score ----- */
+		/* Score */
 		.number-ticker {
 			overflow: hidden;
 			height: 1.042em;
@@ -256,16 +717,18 @@
 			font-size: 230px;
 			font-weight: 700;
 			top: 214px;
-			font-family: "Rubik", sans-serif;
+			font-family: "Rubik", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 			font-style: italic;
 			z-index: 4;
 		}
 
+		/* Compositor-only digit scroll (translateY instead of margin-top). */
 		.digit {
 			float: left;
 			line-height: 1;
-			transition: margin-top 3s ease;
+			transition: transform 3s cubic-bezier(.2, .9, .2, 1);
 			font-variant-numeric: tabular-nums;
+			will-change: transform;
 		}
 
 		#home-score {
@@ -297,7 +760,7 @@
 			}
 		}
 
-		/* ----- Possession ----- */
+		/* Possession */
 		.possession {
 			font-size: 100px;
 			font-weight: 700;
@@ -312,7 +775,7 @@
 			left: 908px;
 		}
 
-		/* ----- Timeouts ----- */
+		/* Timeouts */
 		.timeouts {
 			font-size: 114px;
 			font-weight: 600;
@@ -366,12 +829,11 @@
 			text-align: center;
 			top: 50%;
 			transform: translateY(-50%) skew(12.5deg);
-			/* Counter-skew the text */
 			font-size: 122px;
 			color: white;
 		}
 
-		/* ----- Fouls ----- */
+		/* Fouls */
 		.fouls {
 			font-size: 91px;
 			font-weight: 600;
@@ -402,7 +864,7 @@
 			animation: blink 0.5s ease-in-out 6;
 		}
 
-		/* ----- Clocks ----- */
+		/* Clocks */
 		#main-clock {
 			top: 656px;
 			right: 552px;
@@ -428,11 +890,47 @@
 			font-variant-numeric: tabular-nums;
 			z-index: 5;
 		}
+
+		/* Digits glow in step with the ring during the countdown */
+		#shot-clock.hot {
+			animation: shotClockTextGlow 1s ease-in-out infinite;
+		}
+
+		@keyframes shotClockTextGlow {
+
+			0%,
+			100% {
+				text-shadow: 0 0 10px rgba(255, 40, 20, 0.35);
+			}
+
+			50% {
+				text-shadow: 0 0 28px rgba(255, 60, 30, 0.95), 0 0 60px rgba(255, 0, 0, 0.5);
+			}
+		}
+
+		/* Buzzer flash on clock digits, declared after .hot so it wins when both are present. */
+		#main-clock.buzzer,
+		#shot-clock.buzzer {
+			animation: buzzerFlash 0.35s ease-in-out 4;
+		}
+
+		@keyframes buzzerFlash {
+
+			0%,
+			100% {
+				color: #fff;
+				text-shadow: 0 0 0 transparent;
+			}
+
+			50% {
+				color: #ff4030;
+				text-shadow: 0 0 28px rgba(255, 60, 30, 0.95);
+			}
+		}
 	</style>
 </head>
 
 <body>
-	<!----- HTML  ----->
 	<div id="timeout-animation">
 		<div id="timeout-text">Timeout</div>
 	</div>
@@ -445,19 +943,60 @@
 
 	<div id="scoreboard" class="scoreboard">
 		<div class="world">
+			<!-- on-fire effects (behind the plates) -->
+			<div class="slab fire" id="guest-fire">
+				<div class="fire-bed"></div>
+				<div class="fire-glow"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="ember"></div>
+				<div class="ember"></div>
+				<div class="ember"></div>
+				<div class="ember"></div>
+			</div>
+			<div class="slab fire" id="home-fire">
+				<div class="fire-bed"></div>
+				<div class="fire-glow"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="flame"></div>
+				<div class="ember"></div>
+				<div class="ember"></div>
+				<div class="ember"></div>
+				<div class="ember"></div>
+			</div>
+
 			<!-- shapes -->
 			<div class="slab plate" id="guest-plate"></div>
 			<div class="slab plate" id="home-plate"></div>
 			<div class="slab strip" id="guest-strip"></div>
 			<div class="slab strip" id="home-strip"></div>
+
+			<!-- strip call-out overlays -->
+			<div class="slab strip-fx" id="guest-strip-fx">
+				<div class="fx-text">FOUL</div>
+			</div>
+			<div class="slab strip-fx" id="home-strip-fx">
+				<div class="fx-text">FOUL</div>
+			</div>
 			<div class="slab" id="clock-plate"></div>
 			<div class="slab" id="shot-plate"></div>
+			<div class="slab" id="shot-clock-glow"></div>
 			<div class="slab" id="shot-clock-countdown">
 				<div id="shot-clock-fill"></div>
 			</div>
 
 			<!-- logo -->
-			<img class="pc-logo" id="pc-logo" src="images/Eagle Head-white outline.png"/>
+			<img class="pc-logo" id="pc-logo" src="images/Eagle Head-white outline.png" onerror="this.style.display='none'" />
 
 			<!-- static labels -->
 			<div class="t label" id="guest-tol-label">TOL</div>
@@ -482,309 +1021,215 @@
 		</div>
 	</div>
 
-	<!----- JavaScript  ----->
 	<script>
-		const shotClockCountdown = document.getElementById('shot-clock-countdown');
-		const shotClockFill = document.getElementById('shot-clock-fill');
-		const timeoutAnimation = document.getElementById('timeout-animation');
-		const timeoutText = document.getElementById('timeout-text');
-		const homeStatsAnimation = document.getElementById('home-stats-animation');
-		const guestStatsAnimation = document.getElementById('guest-stats-animation');
+		/* ------------------------------------------------------------------ */
+		/* DOM cache                                                          */
+		/* ------------------------------------------------------------------ */
+		const el = {
+			mainClock: document.getElementById('main-clock'),
+			period: document.getElementById('period'),
+			shotClock: document.getElementById('shot-clock'),
+			shotClockCountdown: document.getElementById('shot-clock-countdown'),
+			shotClockFill: document.getElementById('shot-clock-fill'),
+			shotClockGlow: document.getElementById('shot-clock-glow'),
+			timeoutAnimation: document.getElementById('timeout-animation'),
+			timeoutText: document.getElementById('timeout-text'),
+			periodBanner: document.getElementById('period-banner'),
+			periodBannerText: document.getElementById('period-banner-text'),
+			homeStatsAnimation: document.getElementById('home-stats-animation'),
+			guestStatsAnimation: document.getElementById('guest-stats-animation'),
+			homeStatsText: document.getElementById('home-stats-text'),
+			guestStatsText: document.getElementById('guest-stats-text'),
+			homeFire: document.getElementById('home-fire'),
+			guestFire: document.getElementById('guest-fire'),
+			homePlate: document.getElementById('home-plate'),
+			guestPlate: document.getElementById('guest-plate'),
+			clockPlate: document.getElementById('clock-plate'),
+			shotPlate: document.getElementById('shot-plate'),
+			homeScore: document.getElementById('home-score'),
+			guestScore: document.getElementById('guest-score'),
+			homeFouls: document.getElementById('home-fouls'),
+			guestFouls: document.getElementById('guest-fouls'),
+			homePossession: document.getElementById('home-possession'),
+			guestPossession: document.getElementById('guest-possession'),
+			homeTimeouts: document.getElementById('home-timeouts'),
+			guestTimeouts: document.getElementById('guest-timeouts'),
+		};
 
-		let currentTimeoutAnimation = null;
-		let timeoutAnimationState = 'hidden'; // Can be 'hidden', 'showing', or 'hiding'
-
-		const defaultDigitNode = document.createElement('div');
-		defaultDigitNode.classList.add('digit');
-		for (let i = 0; i < 10; i++) {
-			defaultDigitNode.innerHTML += i + '<br>';
+		/* ------------------------------------------------------------------ */
+		/* Small utilities                                                    */
+		/* ------------------------------------------------------------------ */
+		const replayTimers = new WeakMap();
+		function replayClass(node, cls, ms) {
+			if (!node) return;
+			clearTimeout(replayTimers.get(node));
+			node.classList.remove(cls);
+			void node.offsetWidth;          // restart the animation
+			node.classList.add(cls);
+			replayTimers.set(node, setTimeout(() => node.classList.remove(cls), ms));
 		}
 
-		// Add new variables for shot clock tracking
-		let lastShotClockTime = null;
-		let lastShotClockScale = 1;
-
-		// Initialize tickers
-		const homeTicker = createNumberTicker(document.getElementById('home-score'));
-		const guestTicker = createNumberTicker(document.getElementById('guest-score'));
-		const homeTimeoutDisplay = createTimeoutDisplay('home-timeouts');
-		const guestTimeoutDisplay = createTimeoutDisplay('guest-timeouts');
-
-		let lastHomeScore = 0;
-		let lastGuestScore = 0;
-		let lastHomeTimeouts = 0;
-		let lastGuestTimeouts = 0;
-		let lastHomeFouls = 0;
-		let lastGuestFouls = 0;
-		let firstUpdate = true; // don't fire score effects for the first value we receive
-
-		// Stats animation state and tracking
-		let currentHomeStatsAnimation = null;
-		let currentGuestStatsAnimation = null;
-		let lastHomeStats = null;
-		let lastGuestStats = null;
-		let homeStatsTimeout = null;
-		let guestStatsTimeout = null;
-
-		/* ----- Score effects -----
-		   Hook for scoring animations. 'side' is 'home' or 'guest', 'points' is how many were scored.
-		   Sheen sweep across the plate + pop on the score digits. */
-		function replayClass(el, cls, ms) {
-			el.classList.remove(cls);
-			void el.offsetWidth; // restart the animation
-			el.classList.add(cls);
-			setTimeout(() => el.classList.remove(cls), ms);
+		const blinkTimers = new WeakMap();
+		function blinkElement(node) {
+			if (!node) return;
+			clearTimeout(blinkTimers.get(node));
+			node.classList.remove('blink');
+			void node.offsetWidth;
+			node.classList.add('blink');
+			blinkTimers.set(node, setTimeout(() => node.classList.remove('blink'), 3200));
 		}
 
-		function scoreEffect(side, points) {
-			replayClass(document.getElementById(side + '-plate'), 'scored', 1200);
-			replayClass(document.getElementById(side + '-score'), 'pop', 1000);
+		function parseClockSeconds(str) {
+			if (typeof str !== 'string') return null;
+			const m = str.match(/^(\d+):(\d+)/);
+			return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
 		}
 
-		function updateStatsAnimation(statsElement, statsText, duration, isHome) {
-			// If no stats or stats haven't changed, do nothing
-			const currentStats = statsText.trim();
-			const lastStats = isHome ? lastHomeStats : lastGuestStats;
+		/* ------------------------------------------------------------------ */
+		/* Number ticker (compositor-only translateY rolls)                   */
+		/* ------------------------------------------------------------------ */
+		const DIGIT_RUNS = 3;
+		const DIGIT_BASE = 10;
+		const DIGIT_MAX_POS = DIGIT_RUNS * 10 - 1;
 
-			console.log("currentStats: " + currentStats, " lastStats: " + lastStats, " duration: " + duration);
-			if (currentStats === lastStats) return;
-			// Clear any existing timeouts
-			if (isHome && homeStatsTimeout) {
-				clearTimeout(homeStatsTimeout);
-				homeStatsTimeout = null;
-			} else if (!isHome && guestStatsTimeout) {
-				clearTimeout(guestStatsTimeout);
-				guestStatsTimeout = null;
-			}
-
-			// Update the tracked last stats
-			if (isHome) {
-				lastHomeStats = currentStats;
-			} else {
-				lastGuestStats = currentStats;
-			}
-
-			// If stats are empty, hide the element
-			if (!currentStats) {
-				const slideOutAnimation = statsElement.animate([
-					{ clipPath: isHome ? 'inset(0% 0% 0% 0%)' : 'inset(0% 0% 0% 0%)' },
-					{ clipPath: isHome ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)' }
-				], {
-					duration: 1000,
-					easing: 'ease-in',
-					fill: 'forwards'
-				});
-				slideOutAnimation.onfinish = () => {
-					statsElement.style.display = 'none';
-				};
-				return;
-			}
-
-			// Cancel any existing animation for this stats element
-			if (isHome && currentHomeStatsAnimation) {
-				currentHomeStatsAnimation.cancel();
-			}
-			if (!isHome && currentGuestStatsAnimation) {
-				currentGuestStatsAnimation.cancel();
-			}
-			// Show the stats animation
-			statsElement.style.display = 'block';
-
-			// Animate sliding in
-			const slideInAnimation = statsElement.animate([
-				{ clipPath: isHome ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)' },
-				{ clipPath: isHome ? 'inset(0% 0% 0% 0%)' : 'inset(0% 0% 0% 0%)' }
-			], {
-				duration: 1000,
-				easing: 'ease-out',
-				fill: 'forwards'
-			});
-
-			// Store the current animation
-			if (isHome) {
-				currentHomeStatsAnimation = slideInAnimation;
-			} else {
-				currentGuestStatsAnimation = slideInAnimation;
-			}
-
-			// If duration is set (not infinite), schedule the hide animation
-			if (duration > 0) {
-				const hideTimeout = setTimeout(() => {
-					const slideOutAnimation = statsElement.animate([
-						{ clipPath: isHome ? 'inset(0% 0% 0% 0%)' : 'inset(0% 0% 0% 0%)' },
-						{ clipPath: isHome ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)' }
-					], {
-						duration: 1000,
-						easing: 'ease-in',
-						fill: 'forwards'
-					});
-
-					slideOutAnimation.onfinish = () => {
-						statsElement.style.display = 'none';
-					};
-
-					// Store the current animation
-					if (isHome) {
-						currentHomeStatsAnimation = slideOutAnimation;
-					} else {
-						currentGuestStatsAnimation = slideOutAnimation;
-					}
-				}, duration * 1000);
-
-				// Store the timeout
-				if (isHome) {
-					homeStatsTimeout = hideTimeout;
-				} else {
-					guestStatsTimeout = hideTimeout;
-				}
-			}
+		function createDigitNode() {
+			const node = document.createElement('div');
+			node.classList.add('digit');
+			let html = '';
+			for (let i = 0; i < DIGIT_RUNS * 10; i++) html += (i % 10) + '<br>';
+			node.innerHTML = html;
+			return node;
 		}
 
-		function updateShotClock(shotClockTime) {
-			if (!shotClockTime || shotClockTime === '--' || shotClockTime === "") {
-				shotClockCountdown.style.display = 'none';
-				lastShotClockTime = null;
-				lastShotClockScale = 1;
-				return;
-			}
+		// Park the strip back on the middle run without animating (invisible:
+		// it shows the same digit the roll just landed on).
+		function resetDigit(digit) {
+			const restPos = DIGIT_BASE + digit.value;
+			if (digit.pos === restPos) return;
 
-			const currentTime = parseInt(shotClockTime, 10) || 0;
-
-			// No change from previous update
-			if (currentTime === lastShotClockTime) return;
-
-			// Initial state setup
-			if (lastShotClockTime === null) {
-				if (currentTime <= 10) {
-					shotClockCountdown.style.display = 'block';
-					const targetScale = currentTime / 10;
-					shotClockFill.style.transform = `scaleY(${targetScale})`;
-					lastShotClockScale = targetScale;
-				} else {
-					shotClockCountdown.style.display = 'none';
-					lastShotClockScale = 1;
-				}
-				lastShotClockTime = currentTime;
-				return;
-			}
-
-			// Determine if the change is a consecutive decrement
-			const buffer = 1;
-			const animate = currentTime >= lastShotClockTime - buffer && currentTime < lastShotClockTime;
-
-			if (currentTime <= 10) {
-				shotClockCountdown.style.display = 'block';
-				const targetScale = currentTime / 10;
-
-				if (animate) {
-					// Animate the scaleY transition
-					shotClockFill.animate([
-						{ transform: `scaleY(${lastShotClockScale})` },
-						{ transform: `scaleY(${targetScale})` }
-					], {
-						duration: 1000,
-						easing: 'linear',
-						fill: 'forwards'
-					});
-				} else {
-					// Update immediately without animation
-					shotClockFill.style.transform = `scaleY(${targetScale})`;
-				}
-				lastShotClockScale = targetScale;
-			} else {
-				// Hide and reset when shot clock is above 10
-				shotClockCountdown.style.display = 'none';
-				lastShotClockScale = 1;
-			}
-
-			lastShotClockTime = currentTime;
+			digit.node.style.transition = 'none';
+			digit.pos = restPos;
+			digit.node.style.transform = `translateY(-${restPos}em)`;
+			void digit.node.offsetHeight;      // flush the jump before transitions return
+			digit.node.style.transition = '';
 		}
 
-		function updateTimeoutAnimation(timeoutClock) {
-			const [minutes, seconds] = timeoutClock.split(':').map(parseFloat);
-			const time = minutes * 60 + seconds;
+		// Roll one digit to "target". "direction" is +1 (score went up), -1 (score
+		// went down) or 0 (pick the shortest path). The strip always travels past
+		// the wrap point instead of spinning back through every number.
+		function setDigit(digit, target, direction) {
+			if (digit.value === target) return;
 
-			if (!time || time <= 0) {
-				if (timeoutAnimationState === 'showing') {
-					timeoutAnimation.style.display = 'block';
-					if (currentTimeoutAnimation) {
-						currentTimeoutAnimation.cancel();
-					}
+			let delta;
+			if (direction > 0) delta = (target - digit.value + 10) % 10;
+			else if (direction < 0) delta = -((digit.value - target + 10) % 10);
+			else delta = ((target - digit.value + 15) % 10) - 5;
 
-					currentTimeoutAnimation = timeoutAnimation.animate([
-						{ clipPath: 'inset(0% 0% 0% 0%)' },
-						{ clipPath: 'inset(100% 0% 0% 0%)' }
-					], {
-						duration: 2000,
-						easing: 'ease-out',
-						fill: 'forwards'
-					});
+			let nextPos = digit.pos + delta;
 
-					timeoutAnimationState = 'hiding';
-					currentTimeoutAnimation.onfinish = () => {
-						timeoutAnimation.style.display = 'none';
-						timeoutAnimationState = 'hidden';
-					};
-				}
-				return;
+			// Safety net for the pathological case where updates arrive faster than
+			// the 3s roll and we've drifted off the end of the strip: re-centre
+			// invisibly first, then carry on.
+			if (nextPos < 0 || nextPos > DIGIT_MAX_POS) {
+				const restPos = DIGIT_BASE + digit.value;
+				digit.node.style.transition = 'none';
+				digit.pos = restPos;
+				digit.node.style.transform = `translateY(-${restPos}em)`;
+				void digit.node.offsetHeight;
+				digit.node.style.transition = '';
+				nextPos = digit.pos + delta;
 			}
 
-			timeoutText.textContent = `Timeout: ${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+			digit.pos = nextPos;
+			digit.value = target;
+			digit.node.style.transform = `translateY(-${nextPos}em)`;
+		}
 
-			if (timeoutAnimationState !== 'showing') {
-				timeoutAnimation.style.display = 'block';
-				if (currentTimeoutAnimation) {
-					currentTimeoutAnimation.cancel();
-				}
+		function createNumberTicker(element) {
+			let currentValue = null;    // null = uninitialised; first setValue() builds the digits
+			let digits = [];
 
-				currentTimeoutAnimation = timeoutAnimation.animate([
-					{ clipPath: 'inset(100% 0% 0% 0%)' },
-					{ clipPath: 'inset(0% 0% 0% 0%)' }
-				], {
-					duration: 2000,
-					easing: 'ease-out',
-					fill: 'forwards'
+			function addDigit() {
+				const node = createDigitNode();
+				node.style.transform = `translateY(-${DIGIT_BASE}em)`;
+
+				const digit = { node, pos: DIGIT_BASE, value: 0 };
+				node.addEventListener('transitionend', (event) => {
+					if (event.propertyName === 'transform') resetDigit(digit);
 				});
 
-				timeoutAnimationState = 'showing';
+				element.appendChild(node);
+				void node.offsetHeight;
+				digits.unshift(digit);
 			}
+
+			function removeExtraDigits(targetLength) {
+				while (digits.length > targetLength) {
+					const digit = digits.shift();
+					element.removeChild(digit.node);
+				}
+			}
+
+			function setValue(newValue) {
+				const newNumber = parseInt(newValue, 10) || 0;
+				if (newNumber === currentValue) return;
+
+				const reversed = String(newNumber).split('').reverse().join('');
+
+				while (digits.length < reversed.length) addDigit();
+				if (digits.length > reversed.length) removeExtraDigits(reversed.length);
+
+				const direction = currentValue === null ? 0
+					: (newNumber > currentValue ? 1 : newNumber < currentValue ? -1 : 0);
+
+				digits.forEach((digit, index) => {
+					const target = parseInt(reversed[index] || '0', 10);
+					setDigit(digit, target, direction);
+				});
+
+				currentValue = newNumber;
+			}
+
+			const initial = parseInt(element.getAttribute('data-value'), 10) || 0;
+			setValue(initial);
+
+			return { setValue };
 		}
 
+		/* ------------------------------------------------------------------ */
+		/* Timeout display                                                    */
+		/* ------------------------------------------------------------------ */
 		function createTimeoutDisplay(elementId) {
 			const element = document.getElementById(elementId);
-			element.innerHTML = ''; // Clears any existing content, otherwise we just append a LOT more...oops
+			element.innerHTML = '';
 			let currentTimeouts = [];
 			let isAnimating = false;
 
 			function updateTimeouts(newCount) {
-				newCount = parseInt(newCount) || 0;
+				newCount = parseInt(newCount, 10) || 0;
 				const previousCount = currentTimeouts.length;
-
 				if (newCount === previousCount) return;
 
-				// Clear existing timeouts first
 				element.innerHTML = '';
 				currentTimeouts = [];
 
-				// Create all new timeout indicators
 				for (let i = 0; i < newCount; i++) {
-					const timeoutSpan = document.createElement('span');
-					timeoutSpan.textContent = 'I ';
-					element.appendChild(timeoutSpan);
-					currentTimeouts.push(timeoutSpan);
+					const span = document.createElement('span');
+					span.textContent = 'I ';
+					element.appendChild(span);
+					currentTimeouts.push(span);
 				}
 
-				// If we're removing timeouts and not currently animating
 				if (newCount < previousCount && !isAnimating) {
 					for (let i = newCount; i < previousCount; i++) {
-						const timeoutSpan = document.createElement('span');
-						timeoutSpan.textContent = 'I ';
-						timeoutSpan.classList.add('blink');
-						element.appendChild(timeoutSpan);
+						const span = document.createElement('span');
+						span.textContent = 'I ';
+						span.classList.add('blink');
+						element.appendChild(span);
 
 						isAnimating = true;
 						setTimeout(() => {
-							timeoutSpan.remove();
+							span.remove();
 							isAnimating = false;
 						}, 3000);
 					}
@@ -794,181 +1239,464 @@
 			return { updateTimeouts };
 		}
 
-		const textTransformations = {
-			"home-possession": {
-				">": ">",
-				"<": ">",
-				"None": "",
-				"": ""
+		/* ------------------------------------------------------------------ */
+		/* State                                                              */
+		/* ------------------------------------------------------------------ */
+		let currentTimeoutAnimation = null;
+		let timeoutAnimationState = 'hidden';
+
+		let lastShotClockTime = null;
+		let lastMainClockSec = null;
+
+
+		const homeTicker = createNumberTicker(el.homeScore);
+		const guestTicker = createNumberTicker(el.guestScore);
+		const homeTimeoutDisplay = createTimeoutDisplay('home-timeouts');
+		const guestTimeoutDisplay = createTimeoutDisplay('guest-timeouts');
+
+		let lastHomeScore = 0;
+		let lastGuestScore = 0;
+		let lastHomeTimeouts = 0;
+		let lastGuestTimeouts = 0;
+		let lastHomeFouls = 0;
+		let lastGuestFouls = 0;
+		let firstUpdate = true;
+
+		const FIRE_STREAK = 10;
+		let homeStreak = 0;
+		let guestStreak = 0;
+
+		let currentHomeStatsAnimation = null;
+		let currentGuestStatsAnimation = null;
+		let lastHomeStats = null;
+		let lastGuestStats = null;
+		let lastHomeStatsHTML = '';
+		let lastGuestStatsHTML = '';
+		let homeStatsTimeout = null;
+		let guestStatsTimeout = null;
+
+		let periodBannerTimer = null;
+
+		/* ------------------------------------------------------------------ */
+		/* Score effects                                                      */
+		/* ------------------------------------------------------------------ */
+		function scoreEffect(side, points) {
+			replayClass(document.getElementById(side + '-plate'), 'scored', 1200);
+			replayClass(document.getElementById(side + '-score'), 'pop', 1000);
+		}
+
+		function setOnFire(side, on) {
+			const fireEl = side === 'home' ? el.homeFire : el.guestFire;
+			const plateEl = side === 'home' ? el.homePlate : el.guestPlate;
+			if (!fireEl) return;
+			if (fireEl.classList.contains('active') === on) return;
+
+			fireEl.classList.toggle('active', on);
+			if (plateEl) plateEl.classList.toggle('on-fire', on);
+
+			if (on) {
+				fireEl.querySelectorAll('.flame, .ember, .fire-glow').forEach(node => {
+					node.style.animation = 'none';
+					void node.offsetWidth;
+					node.style.animation = '';
+				});
+			}
+		}
+
+		/* ------------------------------------------------------------------ */
+		/* Buzzer beater                                                      */
+		/* ------------------------------------------------------------------ */
+		function triggerBuzzer(kind) {
+			if (kind === 'main') {
+				replayClass(el.mainClock, 'buzzer', 1400);
+				replayClass(el.clockPlate, 'buzzer', 1400);
+			} else {
+				replayClass(el.shotClock, 'buzzer', 1400);
+				replayClass(el.shotPlate, 'buzzer', 1400);
+			}
+		}
+
+		/* ------------------------------------------------------------------ */
+		/* Quarter-end banner                                                 */
+		/* ------------------------------------------------------------------ */
+		function showPeriodBanner(text) {
+			if (!el.periodBanner || !el.periodBannerText) return;
+
+			clearTimeout(periodBannerTimer);
+			if (el.periodBanner._anim) el.periodBanner._anim.cancel();
+
+			el.periodBannerText.textContent = text;
+			el.periodBanner.style.display = 'block';
+
+			el.periodBanner._anim = el.periodBanner.animate([
+				{ clipPath: 'inset(100% 0% 0% 0%)' },
+				{ clipPath: 'inset(0% 0% 0% 0%)' }
+			], { duration: 800, easing: 'ease-out', fill: 'forwards' });
+
+			periodBannerTimer = setTimeout(() => {
+				const out = el.periodBanner.animate([
+					{ clipPath: 'inset(0% 0% 0% 0%)' },
+					{ clipPath: 'inset(100% 0% 0% 0%)' }
+				], { duration: 800, easing: 'ease-in', fill: 'forwards' });
+				out.onfinish = () => { el.periodBanner.style.display = 'none'; };
+			}, 3000);
+		}
+
+		/* ------------------------------------------------------------------ */
+		/* Stats panel                                                        */
+		/* ------------------------------------------------------------------ */
+		function updateStatsAnimation(statsElement, statsText, duration, isHome) {
+			const currentStats = String(statsText ?? '').trim();
+			const lastStats = isHome ? lastHomeStats : lastGuestStats;
+
+			if (currentStats === lastStats) return;
+
+			if (isHome && homeStatsTimeout) { clearTimeout(homeStatsTimeout); homeStatsTimeout = null; }
+			else if (!isHome && guestStatsTimeout) { clearTimeout(guestStatsTimeout); guestStatsTimeout = null; }
+
+			if (isHome) lastHomeStats = currentStats;
+			else lastGuestStats = currentStats;
+
+			if (!currentStats) {
+				const slideOut = statsElement.animate([
+					{ clipPath: 'inset(0% 0% 0% 0%)' },
+					{ clipPath: isHome ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)' }
+				], { duration: 1000, easing: 'ease-in', fill: 'forwards' });
+				slideOut.onfinish = () => { statsElement.style.display = 'none'; };
+				return;
+			}
+
+			if (isHome && currentHomeStatsAnimation) currentHomeStatsAnimation.cancel();
+			if (!isHome && currentGuestStatsAnimation) currentGuestStatsAnimation.cancel();
+
+			statsElement.style.display = 'block';
+
+			const slideIn = statsElement.animate([
+				{ clipPath: isHome ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)' },
+				{ clipPath: 'inset(0% 0% 0% 0%)' }
+			], { duration: 1000, easing: 'ease-out', fill: 'forwards' });
+
+			if (isHome) currentHomeStatsAnimation = slideIn;
+			else currentGuestStatsAnimation = slideIn;
+
+			if (duration > 0) {
+				const hideTimeout = setTimeout(() => {
+					const slideOut = statsElement.animate([
+						{ clipPath: 'inset(0% 0% 0% 0%)' },
+						{ clipPath: isHome ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)' }
+					], { duration: 1000, easing: 'ease-in', fill: 'forwards' });
+					slideOut.onfinish = () => { statsElement.style.display = 'none'; };
+					if (isHome) currentHomeStatsAnimation = slideOut;
+					else currentGuestStatsAnimation = slideOut;
+				}, duration * 1000);
+
+				if (isHome) homeStatsTimeout = hideTimeout;
+				else guestStatsTimeout = hideTimeout;
+			}
+		}
+
+		/* ------------------------------------------------------------------ */
+		/* Strip call-outs                                                    */
+		/* ------------------------------------------------------------------ */
+		const STRIP_FX_MS = 1600;
+		const STRIP_ALERT_TEXT = { foul: 'FOUL', timeout: 'TIMEOUT' };
+
+		const stripFx = {
+			home: {
+				el: document.getElementById('home-strip-fx'),
+				ids: ['home-tol-label', 'home-fls-label', 'home-timeouts', 'home-fouls'],
+				timer: null
 			},
-			"guest-possession": {
-				">": "<",
-				"<": "<",
-				"None": "",
-				"": ""
+			guest: {
+				el: document.getElementById('guest-strip-fx'),
+				ids: ['guest-tol-label', 'guest-fls-label', 'guest-timeouts', 'guest-fouls'],
+				timer: null
 			}
 		};
 
-		function transformText(key, value) {
-			if (textTransformations[key] && textTransformations[key][value] !== undefined) {
-				return textTransformations[key][value];
-			}
-			return value;
-		}
+		function playStripAlert(side, kind) {
+			const fx = stripFx[side];
+			if (!fx || !fx.el) return;
 
-		function createNumberTicker(element) {
-			let currentValue = 0;
-			let digits = [];
+			const textEl = fx.el.querySelector('.fx-text');
+			const text = STRIP_ALERT_TEXT[kind] || STRIP_ALERT_TEXT.foul;
 
-			function generateDigits(amount) {
-				for (let i = 0; i < amount; i++) {
-					const digitNode = defaultDigitNode.cloneNode(true);
-					digitNode.isNew = true; // Mark as new
-					element.appendChild(digitNode);
-					digits.unshift(digitNode); // Add to start of array
-				}
-			}
+			clearTimeout(fx.timer);
+			fx.el.classList.remove('active');
+			void fx.el.offsetWidth;
 
-			function removeExtraDigits(targetLength) {
-				while (digits.length > targetLength) {
-					const digitToRemove = digits.shift(); // Remove from start of array
-					element.removeChild(digitToRemove);
-				}
-			}
+			textEl.textContent = text;
+			fx.el.classList.add('active');
 
-			function setValue(newValue) {
-				const newNumber = parseInt(newValue, 10);
+			fx.ids.forEach(id => {
+				const node = document.getElementById(id);
+				if (node) node.classList.add('dimmed');
+			});
 
-				if (newNumber === currentValue && newNumber !== 0) return;
-
-				// Always show at least one digit (for zero)
-				const reversedNumberString = String(newNumber).padStart(1, '0').split('').reverse().join('');
-
-				// Handle adding or removing digits
-				if (reversedNumberString.length > digits.length) {
-					generateDigits(reversedNumberString.length - digits.length);
-				} else if (reversedNumberString.length < digits.length) {
-					removeExtraDigits(reversedNumberString.length);
-				}
-
-				digits.forEach((digit, index) => {
-					const num = reversedNumberString[index] || '0';
-					if (digit.isNew) {
-						// Start new digit at 0 and animate to target
-						digit.style.marginTop = '0em';
-						void digit.offsetHeight; // Trigger reflow
-						digit.style.marginTop = `-${num}em`;
-						digit.isNew = false; // Mark as initialized
-					} else {
-						digit.style.marginTop = `-${num}em`;
-					}
+			fx.timer = setTimeout(() => {
+				fx.el.classList.remove('active');
+				fx.ids.forEach(id => {
+					const node = document.getElementById(id);
+					if (node) node.classList.remove('dimmed');
 				});
-
-				currentValue = newNumber;
-			}
-
-			// Initialize with current value
-			const initialValue = parseInt(element.getAttribute('data-value'), 10) || 0;
-			setValue(initialValue);
-
-			return { setValue };
+				fx.timer = null;
+			}, STRIP_FX_MS);
 		}
 
+		/* ------------------------------------------------------------------ */
+		/* Shot clock (CSS transition instead of accumulating WAAPI layers)   */
+		/* ------------------------------------------------------------------ */
+		function setShotClockActive(on) {
+			el.shotClockCountdown.style.display = on ? 'block' : 'none';
+			el.shotClockGlow.classList.toggle('active', on);
+			el.shotClock.classList.toggle('hot', on);
+		}
+
+		function updateShotClock(shotClockTime) {
+			const shotClockStr = String(shotClockTime ?? '').trim();
+			if (shotClockStr === '' || shotClockStr === '--') {
+				setShotClockActive(false);
+				lastShotClockTime = null;
+				return;
+			}
+
+			const currentTime = parseFloat(shotClockStr);
+			if (isNaN(currentTime)) {
+				setShotClockActive(false);
+				lastShotClockTime = null;
+				return;
+			}
+
+			if (currentTime === lastShotClockTime) return;
+
+			// Buzzer beater when the clock crosses to 0 (or below)
+			if (lastShotClockTime !== null && lastShotClockTime > 0 && currentTime <= 0) {
+				triggerBuzzer('shot');
+			}
+
+			// First observation: no transition, just snap to the correct fill.
+			if (lastShotClockTime === null) {
+				if (currentTime <= 10) {
+					setShotClockActive(true);
+					el.shotClockFill.style.transition = 'none';
+					el.shotClockFill.style.transform = `scaleY(${Math.max(0, currentTime / 10)})`;
+					void el.shotClockFill.offsetHeight;
+				} else {
+					setShotClockActive(false);
+				}
+				lastShotClockTime = currentTime;
+				return;
+			}
+
+			const animate = currentTime >= lastShotClockTime - 1 && currentTime < lastShotClockTime;
+
+			if (currentTime <= 10) {
+				setShotClockActive(true);
+				const targetScale = Math.max(0, currentTime / 10);
+				el.shotClockFill.style.transition = animate ? 'transform 1s linear' : 'none';
+				el.shotClockFill.style.transform = `scaleY(${targetScale})`;
+				if (!animate) void el.shotClockFill.offsetHeight;
+			} else {
+				setShotClockActive(false);
+			}
+
+			lastShotClockTime = currentTime;
+		}
+
+		/* ------------------------------------------------------------------ */
+		/* Timeout banner (guarded against malformed payloads)                */
+		/* ------------------------------------------------------------------ */
+		function updateTimeoutAnimation(timeoutClock) {
+			let time = 0;
+			let displayText = '';
+
+			if (typeof timeoutClock === 'string' && timeoutClock.includes(':')) {
+				const parts = timeoutClock.split(':');
+				const m = parseFloat(parts[0]);
+				const s = parseFloat(parts[1]);
+				if (!isNaN(m) && !isNaN(s)) {
+					time = m * 60 + s;
+					displayText = `Timeout: ${m}:${s < 10 ? '0' : ''}${s}`;
+				}
+			}
+
+			if (!time || time <= 0) {
+				if (timeoutAnimationState === 'showing') {
+					el.timeoutAnimation.style.display = 'block';
+					if (currentTimeoutAnimation) currentTimeoutAnimation.cancel();
+
+					currentTimeoutAnimation = el.timeoutAnimation.animate([
+						{ clipPath: 'inset(0% 0% 0% 0%)' },
+						{ clipPath: 'inset(100% 0% 0% 0%)' }
+					], { duration: 2000, easing: 'ease-out', fill: 'forwards' });
+
+					timeoutAnimationState = 'hiding';
+					currentTimeoutAnimation.onfinish = () => {
+						el.timeoutAnimation.style.display = 'none';
+						timeoutAnimationState = 'hidden';
+					};
+				}
+				return;
+			}
+
+			if (el.timeoutText.textContent !== displayText) {
+				el.timeoutText.textContent = displayText;
+			}
+
+			if (timeoutAnimationState !== 'showing') {
+				el.timeoutAnimation.style.display = 'block';
+				if (currentTimeoutAnimation) currentTimeoutAnimation.cancel();
+
+				currentTimeoutAnimation = el.timeoutAnimation.animate([
+					{ clipPath: 'inset(100% 0% 0% 0%)' },
+					{ clipPath: 'inset(0% 0% 0% 0%)' }
+				], { duration: 2000, easing: 'ease-out', fill: 'forwards' });
+
+				timeoutAnimationState = 'showing';
+			}
+		}
+
+		/* ------------------------------------------------------------------ */
+		/* Scoreboard update                                                  */
+		/* ------------------------------------------------------------------ */
 		function updateScoreboard(data) {
-			// Update scores with animation
-			const homeScore = parseInt(data.home_score, 10);
-			const guestScore = parseInt(data.guest_score, 10);
+			if (!data || typeof data !== 'object') return;
+			const initializing = firstUpdate;
+
+			// ---- scores --------------------------------------------------
+			const homeScore = parseInt(data.home_score, 10) || 0;
+			const guestScore = parseInt(data.guest_score, 10) || 0;
 
 			if (homeScore !== lastHomeScore) {
+				const delta = homeScore - lastHomeScore;
+				if (!firstUpdate && delta > 0) { homeStreak += delta; guestStreak = 0; }
+				else if (delta < 0) { homeStreak = 0; }
 				homeTicker.setValue(homeScore);
-				if (!firstUpdate && homeScore > lastHomeScore) scoreEffect('home', homeScore - lastHomeScore);
+				if (!firstUpdate && delta > 0) scoreEffect('home', delta);
 				lastHomeScore = homeScore;
 			}
 
 			if (guestScore !== lastGuestScore) {
+				const delta = guestScore - lastGuestScore;
+				if (!firstUpdate && delta > 0) { guestStreak += delta; homeStreak = 0; }
+				else if (delta < 0) { guestStreak = 0; }
 				guestTicker.setValue(guestScore);
-				if (!firstUpdate && guestScore > lastGuestScore) scoreEffect('guest', guestScore - lastGuestScore);
+				if (!firstUpdate && delta > 0) scoreEffect('guest', delta);
 				lastGuestScore = guestScore;
 			}
 			firstUpdate = false;
 
-			// Update clock
-			document.getElementById('main-clock').textContent = data.clock;
+			setOnFire('home', homeStreak >= FIRE_STREAK);
+			setOnFire('guest', guestStreak >= FIRE_STREAK);
 
-			// Update period, make sure UPPERCASE is used for period_desc
-			document.getElementById('period').textContent = (data.period_desc || '').toUpperCase() || data.period;
+			// ---- clock ---------------------------------------------------
+			const clockText = data.clock || '';
+			if (el.mainClock.textContent !== clockText) el.mainClock.textContent = clockText;
 
-			// Update timeouts with animation
+			const mainClockSec = parseClockSeconds(clockText);
+			if (mainClockSec !== null) {
+				if (lastMainClockSec !== null && lastMainClockSec > 0 && mainClockSec === 0) {
+					triggerBuzzer('main');
+				}
+				lastMainClockSec = mainClockSec;
+			}
+
+			// ---- period + quarter-end banner -----------------------------
+			const periodText = (data.period_desc || '').toUpperCase() || (data.period || '');
+			const periodNorm = periodText.toUpperCase();
+			if (el.period.textContent !== periodText) el.period.textContent = periodText;
+
+			// ---- timeouts ------------------------------------------------
 			const homeTimeouts = parseInt(data.home_timeouts, 10) || 0;
 			const guestTimeouts = parseInt(data.guest_timeouts, 10) || 0;
 
 			homeTimeoutDisplay.updateTimeouts(homeTimeouts);
 			guestTimeoutDisplay.updateTimeouts(guestTimeouts);
 
+			if (!initializing && homeTimeouts < lastHomeTimeouts) playStripAlert('home', 'timeout');
+			if (!initializing && guestTimeouts < lastGuestTimeouts) playStripAlert('guest', 'timeout');
+
 			lastHomeTimeouts = homeTimeouts;
 			lastGuestTimeouts = guestTimeouts;
 
-			// Update fouls with animation
+			// ---- fouls ---------------------------------------------------
 			const homeFouls = parseInt(data.home_fouls, 10) || 0;
 			const guestFouls = parseInt(data.guest_fouls, 10) || 0;
 
-			// Home fouls animation
 			if (homeFouls !== lastHomeFouls) {
-				const element = document.getElementById('home-fouls');
-				element.classList.add('blink');
-				setTimeout(() => element.classList.remove('blink'), 6000);
+				blinkElement(el.homeFouls);
+				if (!initializing && homeFouls > lastHomeFouls) playStripAlert('home', 'foul');
 			}
-			// Guest fouls animation
 			if (guestFouls !== lastGuestFouls) {
-				const element = document.getElementById('guest-fouls');
-				element.classList.add('blink');
-				setTimeout(() => element.classList.remove('blink'), 6000);
+				blinkElement(el.guestFouls);
+				if (!initializing && guestFouls > lastGuestFouls) playStripAlert('guest', 'foul');
 			}
-			document.getElementById('home-fouls').textContent = homeFouls;
-			document.getElementById('guest-fouls').textContent = guestFouls;
+
+			const homeFoulsStr = String(homeFouls);
+			const guestFoulsStr = String(guestFouls);
+			if (el.homeFouls.textContent !== homeFoulsStr) el.homeFouls.textContent = homeFoulsStr;
+			if (el.guestFouls.textContent !== guestFoulsStr) el.guestFouls.textContent = guestFoulsStr;
 			lastHomeFouls = homeFouls;
 			lastGuestFouls = guestFouls;
 
-			// Update possession indicators
-			document.getElementById('home-possession').textContent = transformText("home-possession", data.home_possession ? '>' : '');
-			document.getElementById('guest-possession').textContent = transformText("guest-possession", data.guest_possession ? '>' : '');
+			// ---- possession ----------------------------------------------
+			const homePoss = data.home_possession ? '>' : '';
+			const guestPoss = data.guest_possession ? '<' : '';
+			if (el.homePossession.textContent !== homePoss) el.homePossession.textContent = homePoss;
+			if (el.guestPossession.textContent !== guestPoss) el.guestPossession.textContent = guestPoss;
 
-			// Update shot clock and status
-			document.getElementById('shot-clock').textContent = data.shot_clock || '--';
+			// ---- shot clock ----------------------------------------------
+			const shotClockDisplay = String(data.shot_clock ?? '').trim() || '--';
+			if (el.shotClock.textContent !== shotClockDisplay) el.shotClock.textContent = shotClockDisplay;
 			updateShotClock(data.shot_clock);
 
-			// Update timeout animation
+			// ---- timeout clock -------------------------------------------
 			updateTimeoutAnimation(data.timeout_clock);
 
-			// Update home and guest team stats with durations
-			const homeStats = data.home_stats;
-			const guestStats = data.guest_stats;
+			// ---- team stats ----------------------------------------------
+			const homeStatsSafe = data.home_stats || '';
+			const guestStatsSafe = data.guest_stats || '';
 			const homeStatsDuration = data.home_stats_duration;
 			const guestStatsDuration = data.guest_stats_duration;
 			const homeNewAnimation = data.home_new_animation;
 			const guestNewAnimation = data.guest_new_animation;
 
-			document.getElementById('home-stats-text').innerHTML = homeStats;  // Using innerHTML to support HTML formatting
-			document.getElementById('guest-stats-text').innerHTML = guestStats;
-
-			if (homeNewAnimation || homeStatsAnimation.style.display === 'none') {
-				updateStatsAnimation(homeStatsAnimation, homeStats, homeStatsDuration, true);
+			if (lastHomeStatsHTML !== homeStatsSafe) {
+				el.homeStatsText.innerHTML = homeStatsSafe;
+				lastHomeStatsHTML = homeStatsSafe;
 			}
-			if (guestNewAnimation || guestStatsAnimation.style.display === 'none') {
-				updateStatsAnimation(guestStatsAnimation, guestStats, guestStatsDuration, false);
+			if (lastGuestStatsHTML !== guestStatsSafe) {
+				el.guestStatsText.innerHTML = guestStatsSafe;
+				lastGuestStatsHTML = guestStatsSafe;
+			}
+
+			if (homeNewAnimation || el.homeStatsAnimation.style.display === 'none') {
+				updateStatsAnimation(el.homeStatsAnimation, homeStatsSafe, homeStatsDuration, true);
+			}
+			if (guestNewAnimation || el.guestStatsAnimation.style.display === 'none') {
+				updateStatsAnimation(el.guestStatsAnimation, guestStatsSafe, guestStatsDuration, false);
 			}
 		}
 
-		function fetchData() {
-			fetch('http://localhost:5000/data')
-				.then(response => response.json())
-				.then(data => {
-					updateScoreboard(data);
-				})
-				.catch(error => console.error('Error fetching data:', error));
+		/* ------------------------------------------------------------------ */
+		/* Polling loop (chained so slow responses never pile up)             */
+		/* ------------------------------------------------------------------ */
+		async function fetchData() {
+			try {
+				const response = await fetch('http://localhost:5000/data');
+				const data = await response.json();
+				updateScoreboard(data);
+			} catch (error) {
+				console.error('Error fetching data:', error);
+			}
 		}
 
-		setInterval(fetchData, 250);
+		async function pollLoop() {
+			await fetchData();
+			setTimeout(pollLoop, 250);
+		}
+
+		pollLoop();
 	</script>
 </body>
 
