@@ -339,9 +339,23 @@
 		}
 
 		.player-stat-line {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
 			font-size: 18px;
 			color: rgba(255, 255, 255, 0.7);
 			font-weight: 500;
+		}
+
+		.player-stat {
+			display: block;
+		}
+
+		.player-stat:nth-child(2) {
+			text-align: center;
+		}
+
+		.player-stat:nth-child(3) {
+			text-align: right;
 		}
 
 		.player-points {
@@ -1020,7 +1034,9 @@
 			sortedHome.forEach((player, index) => {
 				const points = player.PlayerPoints || 0;
 				const threes = player.PlayerThrees || 0;
+				const attemptedThrees = player.AttemptedThrees || 0;
 				const frees = player.PlayerFrees || 0;
+				const attemptedFrees = player.AttemptedFrees || 0;
 				const fouls = player.PlayerFouls || 0;
 
 				const card = document.createElement('div');
@@ -1029,7 +1045,11 @@
 					<div class="player-number">#${player.PlayerNumber}</div>
 					<div class="player-info">
 						<div class="player-name">${player.PlayerName}</div>
-						<div class="player-stat-line">${threes} 3PT • ${frees} FT • ${fouls} FOULS</div>
+						<div class="player-stat-line">
+							<div class="player-stat">3PT: ${threes}/${attemptedThrees} (${attemptedThrees > 0 ? ((threes / attemptedThrees) * 100).toFixed(1) : '0.0'}%)</div>
+							<div class="player-stat">FT: ${frees}/${attemptedFrees} (${attemptedFrees > 0 ? ((frees / attemptedFrees) * 100).toFixed(1) : '0.0'}%)</div>
+							<div class="player-stat">FOULS: ${fouls}</div>
+						</div>
 					</div>
 					<div class="player-points">${points}</div>
 				`;
@@ -1051,7 +1071,9 @@
 			sortedAway.forEach((player, index) => {
 				const points = player.PlayerPoints || 0;
 				const threes = player.PlayerThrees || 0;
+				const attemptedThrees = player.AttemptedThrees || 0;
 				const frees = player.PlayerFrees || 0;
+				const attemptedFrees = player.AttemptedFrees || 0;
 				const fouls = player.PlayerFouls || 0;
 
 				const card = document.createElement('div');
@@ -1060,7 +1082,11 @@
 					<div class="player-number">#${player.PlayerNumber}</div>
 					<div class="player-info">
 						<div class="player-name">${player.PlayerName}</div>
-						<div class="player-stat-line">${threes} 3PT • ${frees} FT • ${fouls} FOULS</div>
+						<div class="player-stat-line">
+							<div class="player-stat">3PT: ${threes}/${attemptedThrees} (${attemptedThrees > 0 ? ((threes / attemptedThrees) * 100).toFixed(1) : '0.0'}%)</div>
+							<div class="player-stat">FT: ${frees}/${attemptedFrees} (${attemptedFrees > 0 ? ((frees / attemptedFrees) * 100).toFixed(1) : '0.0'}%)</div>
+							<div class="player-stat">FOULS: ${fouls}</div>
+						</div>
 					</div>
 					<div class="player-points">${points}</div>
 				`;
